@@ -1,0 +1,46 @@
+name: Deploy Heroi dos Zumbis to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare site directory
+        run: |
+          mkdir -p _site
+          touch _site/.nojekyll
+          curl -fSL -o _site/index.html "https://drive.usercontent.google.com/download?id=1hPorcn_64qC4_1_BBOJg22zaipPWTFWM&export=download&confirm=t"
+          SIZE=$(wc -c < _site/index.html)
+          echo "Downloaded index.html: $SIZE bytes"
+          test "$SIZE" -gt 40000000
+          head -n 1 _site/index.html | grep -qi "<!doctype html>"
+          tail -n 5 _site/index.html | grep -qi "</html>"
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
